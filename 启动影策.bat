@@ -9,5 +9,7 @@ if not defined PS1 (
   pause
   exit /b 1
 )
-powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PS1%"
+set "SH=powershell"
+where pwsh >nul 2>nul && set "SH=pwsh"
+"%SH%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PS1%"
 if errorlevel 1 pause

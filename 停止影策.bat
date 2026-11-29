@@ -8,4 +8,4 @@ for %%P in (3000 8080) do (
   )
 )
 echo Done.
-timeout /t 2 >nul
+ping -n 3 127.0.0.1 >nul

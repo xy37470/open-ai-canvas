@@ -15,5 +15,5 @@ if errorlevel 1 (
   pause
 ) else (
   echo Build OK: .local\bin\yingce-server.exe
-  timeout /t 3 >nul
+  ping -n 4 127.0.0.1 >nul
 )
