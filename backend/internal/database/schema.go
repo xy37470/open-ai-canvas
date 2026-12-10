@@ -171,6 +171,8 @@ func Models() []any {
 		&model.DramaSegment{},
 		&model.DramaJob{},
 		&model.EcommerceRound{},
+		&model.OpcpayPurchase{},
+		&model.OpcpayConsumption{},
 	}...)
 }
 

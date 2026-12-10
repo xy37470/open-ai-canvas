@@ -795,6 +795,13 @@ func applyChannelCapabilityDefaults(config map[string]any, capability string, pr
 		setDefault("vquality", profile.Video.DefaultResolution)
 		setDefault("videoGenerateAudio", profile.Video.GenerateAudio.Default)
 		setDefault("videoWatermark", profile.Video.Watermark.Default)
+		// 能力没声明出声/水印时，历史节点残留的 true 不能继续参与能力匹配或上游请求，按关闭处理。
+		if !profile.Video.GenerateAudio.Supported {
+			config["videoGenerateAudio"] = "false"
+		}
+		if !profile.Video.Watermark.Supported {
+			config["videoWatermark"] = "false"
+		}
 	}
 }
 

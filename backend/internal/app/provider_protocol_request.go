@@ -46,8 +46,6 @@ func protocolRequestFromInput(input canvasGenerationInput) protocol.GenerationRe
 		AspectRatio:     aspectRatio,
 		Resolution:      resolution,
 		Quality:         input.Config.Quality,
-		GenerateAudio:   parseBool(input.Config.VideoGenerateAudio, false),
-		Watermark:       parseBool(input.Config.VideoWatermark, false),
 		Operation:       input.videoOperation(),
 		// InterfaceType 让声明式插件宿主按协议线格式适配参考素材内容块
 		// （如 Anthropic Messages 用 type=image + source，不用 OpenAI image_url）。
@@ -64,6 +62,17 @@ func protocolRequestFromInput(input canvasGenerationInput) protocol.GenerationRe
 			"audioDialect":      input.Config.AudioDialect,
 			"count":             input.Config.Count,
 		},
+	}
+
+	// 模型能力没有声明「出声」「水印」时，不能把历史节点残留的开关传给声明式插件：
+	// 通用 OpenAI 视频插件把显式开关当作模型私有字段并要求 metadata，会直接拒绝任务。
+	if input.Mode == "video" {
+		if input.VideoCapability == nil || input.VideoCapability.GenerateAudio.Supported {
+			request.GenerateAudio = parseBool(input.Config.VideoGenerateAudio, false)
+		}
+		if input.VideoCapability == nil || input.VideoCapability.Watermark.Supported {
+			request.Watermark = parseBool(input.Config.VideoWatermark, false)
+		}
 	}
 	for _, message := range input.TextHistory {
 		role := strings.ToLower(strings.TrimSpace(message.Role))

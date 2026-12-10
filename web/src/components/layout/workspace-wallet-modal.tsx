@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Input, Skeleton } from "antd";
-import { ChevronLeft, ChevronRight, CircleAlert, Coins, CreditCard, HardDrive, History, RefreshCw, TicketCheck, WalletCards } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, CircleAlert, Coins, CreditCard, HardDrive, History, RefreshCw, TicketCheck, WalletCards } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { WalletTopupPanel, type TopupCategory } from "@/components/layout/workspace-wallet-topup";
+import { WorkspaceOpcpayPanel } from "@/components/layout/workspace-opcpay-panel";
 import { WalletHistoryRow } from "@/components/layout/workspace-wallet-history-row";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
 import { PaymentOrdersPanel, paymentOrdersQueryKey } from "@/components/payment/payment-orders-panel";
@@ -21,7 +22,7 @@ import { openWorkspaceWallet, WORKSPACE_WALLET_OPEN_EVENT, type WorkspaceWalletO
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useUserStore } from "@/stores/use-user-store";
 
-type WalletModalTab = "topup" | "redeem" | "income" | "history" | "orders";
+type WalletModalTab = "topup" | "opcpay" | "redeem" | "income" | "history" | "orders";
 
 const storageGrantsQueryKey = ["account-storage-grants"] as const;
 
@@ -51,6 +52,7 @@ export function WorkspaceWalletHost() {
         if (pathname !== "/wallet") return;
         const params = new URLSearchParams(search);
         openWorkspaceWallet({
+            tab: params.get("tab") === "opcpay" ? "opcpay" : undefined,
             paymentOrderId: params.get("paymentOrder") || undefined,
             paymentInvalid: params.get("payment") === "invalid",
         });
@@ -118,7 +120,7 @@ export function WorkspaceWalletModal({
 
     const selectedProduct = useMemo(() => products.find((item) => item.id === selectedProductId), [products, selectedProductId]);
     const selectedOption = useMemo(() => paymentOptions.find((item) => item.key === selectedOptionKey), [paymentOptions, selectedOptionKey]);
-    const activeTab: WalletModalTab = creditsEnabled || tab === "orders" ? tab : "topup";
+    const activeTab: WalletModalTab = creditsEnabled || tab === "orders" || tab === "opcpay" ? tab : "topup";
     const historyType = activeTab === "income" ? "income" : "expenses";
     const wallet = walletResult?.data;
     const historyWallet = walletResult?.type === historyType ? wallet : undefined;
@@ -317,6 +319,10 @@ export function WorkspaceWalletModal({
                             <WalletCards />
                             {t("account.wallet.tabTopup")}
                         </button>
+                        <button type="button" role="tab" aria-selected={activeTab === "opcpay"} onClick={() => setTab("opcpay")}>
+                            <BadgeCheck />
+                            {t("account.wallet.opcpay.tab")}
+                        </button>
                         <button type="button" role="tab" aria-selected={activeTab === "orders"} onClick={() => setTab("orders")}>
                             <CreditCard />
                             {t("account.payment.ordersTitle")}
@@ -341,6 +347,8 @@ export function WorkspaceWalletModal({
 
                     {activeTab === "orders" ? (
                         <PaymentOrdersPanel onOpen={(id) => void payment.showOrder(id)} />
+                    ) : activeTab === "opcpay" ? (
+                        <WorkspaceOpcpayPanel active={open && activeTab === "opcpay"} />
                     ) : activeTab === "topup" ? (
                         <WalletTopupPanel
                             loading={paymentsLoading}

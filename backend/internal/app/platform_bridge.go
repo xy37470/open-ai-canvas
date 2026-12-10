@@ -63,7 +63,11 @@ func (h platformHost) ChannelConcurrencyLimit(channelID string) (int, error) {
 	}
 	channel, err := h.svc.repo.SystemChannel(channelID)
 	if err != nil {
-		return 0, err
+		// 管理端「测试模型」允许在启用渠道前先试跑，停用渠道也必须能读到并发配置。
+		channel, err = h.svc.repo.AdminSystemChannel(channelID)
+		if err != nil {
+			return 0, err
+		}
 	}
 	return channel.ConcurrencyLimit, nil
 }

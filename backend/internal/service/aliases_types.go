@@ -26,6 +26,8 @@ type (
 	BindProjectAssetImageRequest           = app.BindProjectAssetImageRequest
 	PaymentOrderQuery                      = app.PaymentOrderQuery
 	PaymentReconciliationQuery             = app.PaymentReconciliationQuery
+	OpcpayPurchaseRequest                  = app.OpcpayPurchaseRequest
+	OpcpayConsumeRequest                   = app.OpcpayConsumeRequest
 	CloudAgentRequest                      = app.CloudAgentRequest
 	CloudAgentPageContext                  = app.CloudAgentPageContext
 	CloudAgentRunViewOptions               = app.CloudAgentRunViewOptions

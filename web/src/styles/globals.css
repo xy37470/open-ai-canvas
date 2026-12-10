@@ -13618,6 +13618,14 @@
         transform: translateY(-0.08em);
     }
 
+    /* 图片引用只显示缩略图，不显示标题/提示词文字。 */
+    .canvas-resource-inline-mention.is-image-only {
+        width: var(--canvas-mention-chip-preview-size);
+        min-width: var(--canvas-mention-chip-preview-size);
+        gap: 0;
+        padding-inline: 0;
+    }
+
     .canvas-resource-inline-skill-icon {
         display: inline-grid;
         width: var(--canvas-mention-chip-preview-size);

@@ -76,11 +76,18 @@ function syncInlineMentionPresentation(chip: HTMLElement, reference: CanvasResou
     if (reference.assetKind) chip.dataset.assetKind = reference.assetKind;
     else delete chip.dataset.assetKind;
     chip.setAttribute("aria-label", reference.title || reference.displayLabel || reference.label);
-    const label = chip.querySelector(".canvas-resource-inline-label");
+    // 图片引用的胶囊只显示缩略图，不显示节点标题/生成提示词，避免 @图片 后跟一长串文字。
+    const imageOnly = reference.kind === "image";
+    chip.classList.toggle("is-image-only", imageOnly);
+    if (imageOnly) chip.querySelector(".canvas-resource-inline-at")?.remove();
+    const label = chip.querySelector<HTMLElement>(".canvas-resource-inline-label");
     const displayLabel = reference.displayLabel || reference.title || reference.label;
-    if (label && label.textContent !== displayLabel) label.textContent = displayLabel;
+    if (label) {
+        label.hidden = imageOnly;
+        if (label.textContent !== displayLabel) label.textContent = displayLabel;
+    }
     let kind = chip.querySelector<HTMLElement>(".canvas-resource-inline-kind");
-    if (reference.assetKindLabel) {
+    if (!imageOnly && reference.assetKindLabel) {
         if (!kind) {
             kind = document.createElement("span");
             kind.className = "canvas-resource-inline-kind";
@@ -96,7 +103,8 @@ export function createInlineMentionChip(reference: CanvasResourceReference, toke
     chip.dataset.mentionToken = token;
     chip.dataset.mentionReferenceId = reference.id;
     const isDecorated = reference.kind === "skill" || reference.kind === "tool";
-    chip.className = `canvas-resource-inline-mention ${isDecorated ? `is-${reference.kind}` : ""}`;
+    const imageOnly = reference.kind === "image";
+    chip.className = `canvas-resource-inline-mention ${isDecorated ? `is-${reference.kind}` : ""}${imageOnly ? " is-image-only" : ""}`;
     // 图片、视频、角色悬停时有预览卡（卡里提示双击放大），不再叠一层原生 title。
     if (!MEDIA_PREVIEW_KINDS.has(reference.kind)) chip.title = reference.title || reference.label;
     if (reference.kind === "skill") chip.style.setProperty("--canvas-skill-mention-color", skillMentionColor(reference));
@@ -111,14 +119,16 @@ export function createInlineMentionChip(reference: CanvasResourceReference, toke
     } else {
         prefix.textContent = "@";
     }
-    chip.appendChild(prefix);
+    if (!imageOnly) chip.appendChild(prefix);
 
     // Skill/tool chip 的前缀已经承担图标职责，不再追加 fallback preview，避免出现两个图标。
     if (!isDecorated) chip.appendChild(createInlinePreview(reference));
 
-    const label = document.createElement("span");
-    label.className = "canvas-resource-inline-label";
-    chip.appendChild(label);
+    if (!imageOnly) {
+        const label = document.createElement("span");
+        label.className = "canvas-resource-inline-label";
+        chip.appendChild(label);
+    }
     syncInlineMentionPresentation(chip, reference);
 
     return chip;

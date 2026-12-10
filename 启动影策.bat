@@ -2,10 +2,9 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 echo Starting Yingce (Open AI Canvas)...
-set "PS1="
-for %%F in ("%~dp0*.ps1") do set "PS1=%%~fF"
-if not defined PS1 (
-  echo Launcher .ps1 not found in this folder.
+set "PS1=%~dp0启动影策.ps1"
+if not exist "%PS1%" (
+  echo Launcher 启动影策.ps1 not found in this folder.
   pause
   exit /b 1
 )

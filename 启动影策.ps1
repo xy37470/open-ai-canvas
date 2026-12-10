@@ -1,7 +1,10 @@
-# 影策（Open AI Canvas）本地一键启动
+﻿# 影策（Open AI Canvas）本地一键启动
 # 项目目录：D:\open-ai-canvas，全部数据/缓存都在 D 盘
 [CmdletBinding()]
-param()
+param(
+    [switch]$NoBrowser,
+    [switch]$Hidden
+)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
@@ -51,18 +54,51 @@ if (-not (Test-Path -LiteralPath $serverExe)) {
     }
 }
 
-# 3. 端口检查
+# 3. 端口检查：若两个端口都已由影策正常提供服务，则直接打开页面，避免重复启动时误报。
+$busyPorts = @()
 foreach ($port in @(3000, 8080)) {
     $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($busy) {
-        Write-Host "端口 $port 已被占用（PID $($busy.OwningProcess)）。请先运行「停止影策.bat」或关闭占用程序。" -ForegroundColor Red
-        exit 1
+    if ($busy) { $busyPorts += "端口 $port 已被占用（PID $($busy.OwningProcess)）" }
+}
+if ($busyPorts.Count -gt 0) {
+    $healthy = $false
+    try {
+        $backendOk = (Invoke-WebRequest -Uri 'http://127.0.0.1:8080/api/health' -UseBasicParsing -TimeoutSec 4).StatusCode -eq 200
+        $frontendOk = (Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 4).StatusCode -eq 200
+        $healthy = $backendOk -and $frontendOk
+    } catch { $healthy = $false }
+    if ($healthy) {
+        Write-Host '影策已经在运行，直接打开页面。' -ForegroundColor Green
+        if (-not $NoBrowser -and -not $Hidden) { Start-Process 'http://localhost:3000' }
+        exit 0
     }
+    Write-Host ($busyPorts -join '；') + '。请先运行「停止影策.bat」或关闭占用程序。' -ForegroundColor Red
+    exit 1
 }
 
 # 4. 准备数据目录
 foreach ($dir in @($dataDir, (Join-Path $repoRoot '.local\cache\go-build'), (Join-Path $repoRoot '.local\cache\go-mod'))) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
+}
+
+# 4.1 一人付密钥只从本机未入库的 .local\opcpay.env 注入服务端进程环境。
+# 不打印值、不拼进命令行；子进程（后端）直接继承环境变量。
+$opcpayEnvFile = Join-Path $repoRoot '.local\opcpay.env'
+if (Test-Path -LiteralPath $opcpayEnvFile) {
+    foreach ($line in Get-Content -LiteralPath $opcpayEnvFile -Encoding UTF8) {
+        $trimmed = $line.Trim()
+        if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
+        $separator = $trimmed.IndexOf('=')
+        if ($separator -lt 1) { continue }
+        $name = $trimmed.Substring(0, $separator).Trim()
+        $value = $trimmed.Substring($separator + 1).Trim()
+        if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
+            $value = $value.Substring(1, $value.Length - 2)
+        }
+        if ($name -match '^[A-Za-z_][A-Za-z0-9_]*$') {
+            Set-Item -Path ("Env:" + $name) -Value $value
+        }
+    }
 }
 
 # 5. 定位 PowerShell
@@ -71,6 +107,16 @@ if (-not $shell) { $shell = (Get-Command powershell.exe -ErrorAction SilentlyCon
 if (-not $shell) { throw '未找到 PowerShell。' }
 
 function Quote([string]$v) { return "'" + $v.Replace("'", "''") + "'" }
+
+$logDir = Join-Path $repoRoot '.local\logs'
+if ($Hidden) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $redirBackend = " *> $(Quote (Join-Path $logDir 'backend.log'))"
+    $redirWeb = " *> $(Quote (Join-Path $logDir 'frontend.log'))"
+} else {
+    $redirBackend = ''
+    $redirWeb = ''
+}
 
 $backendCmd = @"
 `$Host.UI.RawUI.WindowTitle = '影策-后端 (8080)'
@@ -81,7 +127,7 @@ $backendCmd = @"
 `$env:GOMODCACHE = $(Quote (Join-Path $repoRoot '.local\cache\go-mod'))
 `$env:GOPROXY = 'https://goproxy.cn,direct'
 Write-Host '影策后端：http://127.0.0.1:8080' -ForegroundColor Cyan
-& $(Quote $serverExe)
+& $(Quote $serverExe)$redirBackend
 "@
 
 $webCmd = @"
@@ -89,15 +135,23 @@ $webCmd = @"
 `$env:BUN_INSTALL_CACHE_DIR = $(Quote $bunCache)
 `$env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:8080'
 Write-Host '影策前端：http://localhost:3000' -ForegroundColor Cyan
-& $(Quote $bunExe) run dev
+& $(Quote $bunExe) run dev$redirWeb
 "@
 
 if (-not (Test-Path -LiteralPath $serverExe)) {
     throw '未找到后端程序 .local\bin\yingce-server.exe。'
 }
 
-$backend = Start-Process -FilePath $shell -WorkingDirectory (Join-Path $repoRoot 'backend') -PassThru -ArgumentList @('-NoLogo', '-NoExit', '-NoProfile', '-Command', $backendCmd)
-$web = Start-Process -FilePath $shell -WorkingDirectory $webDir -PassThru -ArgumentList @('-NoLogo', '-NoExit', '-NoProfile', '-Command', $webCmd)
+$winArgs = @{}
+$argTail = @('-NoLogo', '-NoProfile', '-Command')
+if ($Hidden) {
+    $winArgs['WindowStyle'] = 'Hidden'
+} else {
+    $argTail = @('-NoLogo', '-NoExit', '-NoProfile', '-Command')
+}
+
+$backend = Start-Process -FilePath $shell -WorkingDirectory (Join-Path $repoRoot 'backend') -PassThru @winArgs -ArgumentList ($argTail + $backendCmd)
+$web = Start-Process -FilePath $shell -WorkingDirectory $webDir -PassThru @winArgs -ArgumentList ($argTail + $webCmd)
 
 Write-Host "已启动后端窗口 PID $($backend.Id) 与前端窗口 PID $($web.Id)" -ForegroundColor Green
 
@@ -108,12 +162,15 @@ for ($i = 0; $i -lt 60; $i++) {
     if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) { $ready = $true; break }
 }
 if ($ready) {
-    Write-Host '后端已就绪，正在打开 http://localhost:3000 ...' -ForegroundColor Green
-    Start-Sleep -Seconds 3
-    Start-Process 'http://localhost:3000'
+    Write-Host '后端已就绪。' -ForegroundColor Green
+    if (-not $NoBrowser -and -not $Hidden) {
+        Write-Host '正在打开 http://localhost:3000 ...' -ForegroundColor Green
+        Start-Sleep -Seconds 3
+        Start-Process 'http://localhost:3000'
+    }
 } else {
     Write-Host '后端启动较慢，请稍等片刻后手动打开 http://localhost:3000' -ForegroundColor Yellow
-    Start-Process 'http://localhost:3000'
+    if (-not $NoBrowser -and -not $Hidden) { Start-Process 'http://localhost:3000' }
 }
 
 Write-Host '首次使用请先在页面注册账号（第一个注册的账号自动成为管理员），然后在「设置-模型渠道」里配置模型 API。' -ForegroundColor Cyan

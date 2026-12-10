@@ -62,6 +62,12 @@ func registerTaskSubmissionRoutes(r *gin.RouterGroup, svc *service.Service) {
 			ok(c, result)
 			return
 		}
+		// 一人付按次计费是可选的：opcpay_gate 为空时这里直接返回，不影响现有积分计费。
+		// 启用后必须带稳定的任务幂等键，否则无法保证重试不重复核销。
+		if err := svc.OpcpayTaskGate(c.Request.Context(), user, req.Type, strings.TrimSpace(req.IdempotencyKey)); err != nil {
+			failService(c, err)
+			return
+		}
 		task, err := svc.CreateTask(user.ID, req)
 		if err != nil {
 			fail(c, http.StatusBadRequest, err)

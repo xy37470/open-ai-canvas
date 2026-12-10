@@ -1,0 +1,540 @@
+/* 积分中心 · 一人付：套餐、权益、支付状态与核销记录。
+   复用钱包外壳的排版与色板，只新增本模块需要的卡片。 */
+.workspace-wallet-content.opcpay-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+}
+
+.opcpay-scroll {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    align-content: start;
+    gap: 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+}
+
+.opcpay-entitlement {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+    border-radius: 14px;
+    background: var(--user-surface-muted);
+    padding: 12px 14px;
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+}
+
+.opcpay-entitlement.is-active {
+    background: color-mix(in srgb, var(--user-accent) 7%, var(--user-surface-muted));
+    outline-color: color-mix(in srgb, var(--user-accent) 26%, transparent);
+}
+
+.opcpay-entitlement-icon {
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--user-accent) 14%, transparent);
+    color: var(--user-accent);
+}
+
+.opcpay-entitlement-icon svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.9;
+}
+
+.opcpay-entitlement-body {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+}
+
+.opcpay-eyebrow {
+    color: var(--user-ink-muted);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+
+.opcpay-entitlement-body strong {
+    overflow: hidden;
+    color: var(--user-ink);
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.opcpay-entitlement-body small {
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.opcpay-section {
+    display: grid;
+    gap: 8px;
+    border-radius: 14px;
+    background: var(--user-surface-muted);
+    padding: 12px 14px;
+}
+
+.opcpay-section-head {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.opcpay-section-head > div {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.opcpay-section-head h3 {
+    margin: 0;
+    color: var(--user-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.opcpay-section-head p {
+    margin: 0;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.opcpay-plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+}
+
+.opcpay-plan {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--user-surface);
+    padding: 10px 12px;
+    color: var(--user-ink);
+    text-align: left;
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+    transition:
+        background-color 180ms ease,
+        outline-color 180ms ease;
+}
+
+.opcpay-plan:hover:not(:disabled) {
+    background: var(--user-surface-hover);
+}
+
+.opcpay-plan.is-selected {
+    background: var(--user-surface-hover);
+    outline-color: color-mix(in srgb, var(--user-accent) 46%, transparent);
+}
+
+.opcpay-plan:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.opcpay-plan-name {
+    overflow: hidden;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.opcpay-plan-value {
+    color: var(--user-ink);
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+
+.opcpay-plan-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.opcpay-plan-meta {
+    color: var(--user-ink-muted);
+    font-size: 11px;
+}
+
+.opcpay-plan-foot b {
+    color: var(--user-ink);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.opcpay-buybar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 2px;
+}
+
+.opcpay-buybar-note {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--user-ink-muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.opcpay-buybar-note svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.opcpay-inline-state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    background: var(--user-surface);
+    padding: 8px 10px;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+}
+
+.opcpay-inline-state svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.opcpay-inline-state.is-warn {
+    background: color-mix(in srgb, var(--status-warning) 12%, transparent);
+    color: var(--user-ink);
+}
+
+.opcpay-state.ant-tag {
+    margin: 0;
+    border: 0;
+    border-radius: 8px;
+    padding: 0 8px;
+    font-size: 11px;
+    line-height: 20px;
+}
+
+.opcpay-state.is-ok.ant-tag {
+    background: color-mix(in srgb, var(--status-success) 16%, transparent);
+    color: var(--status-success);
+}
+
+.opcpay-state.is-warn.ant-tag {
+    background: color-mix(in srgb, var(--status-warning) 16%, transparent);
+    color: var(--status-warning);
+}
+
+.opcpay-state.is-bad.ant-tag {
+    background: color-mix(in srgb, var(--status-error) 14%, transparent);
+    color: var(--status-error);
+}
+
+.opcpay-state.is-muted.ant-tag {
+    background: var(--user-surface);
+    color: var(--user-ink-muted);
+}
+
+.opcpay-purchase-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.opcpay-qr {
+    display: grid;
+    flex-shrink: 0;
+    justify-items: center;
+    gap: 6px;
+}
+
+.opcpay-qr img {
+    width: 132px;
+    height: 132px;
+    border-radius: 10px;
+    background: #fff;
+    object-fit: contain;
+}
+
+.opcpay-qr.is-expired {
+    width: 132px;
+    height: 132px;
+    place-content: center;
+    padding: 12px;
+    border: 1px dashed rgba(217, 119, 6, 0.45);
+    border-radius: 10px;
+    background: rgba(217, 119, 6, 0.06);
+    text-align: center;
+}
+
+.opcpay-qr.is-expired > svg {
+    width: 24px;
+    height: 24px;
+    color: #d97706;
+}
+
+.opcpay-qr.is-expired > span {
+    display: block;
+    color: var(--user-ink-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.opcpay-qr > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--user-ink-muted);
+    font-size: 11px;
+}
+
+.opcpay-qr > span svg {
+    width: 13px;
+    height: 13px;
+}
+
+.opcpay-purchase-meta {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 4px;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.opcpay-purchase-meta > span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.opcpay-purchase-meta svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.opcpay-purchase-meta .is-note {
+    color: var(--user-ink);
+}
+
+.opcpay-purchase-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.opcpay-records {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.opcpay-record-column {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 6px;
+}
+
+.opcpay-record-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--user-ink-muted);
+    font-size: 11px;
+}
+
+.opcpay-record-title svg {
+    width: 13px;
+    height: 13px;
+}
+
+.opcpay-record {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: 10px;
+    background: var(--user-surface);
+    padding: 7px 9px;
+}
+
+.opcpay-record-main {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+}
+
+.opcpay-record-main strong {
+    overflow: hidden;
+    color: var(--user-ink);
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.opcpay-record-main small {
+    color: var(--user-ink-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.opcpay-record-empty {
+    border-radius: 10px;
+    background: var(--user-surface);
+    padding: 12px;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.opcpay-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    border-radius: 14px;
+    background: var(--user-surface-muted);
+    padding: 16px;
+}
+
+.opcpay-empty-icon {
+    display: inline-grid;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--user-accent) 12%, transparent);
+    color: var(--user-accent);
+}
+
+.opcpay-empty-icon.is-error {
+    background: color-mix(in srgb, var(--status-error) 12%, transparent);
+    color: var(--status-error);
+}
+
+.opcpay-empty-icon svg {
+    width: 19px;
+    height: 19px;
+}
+
+.opcpay-empty > div {
+    display: grid;
+    flex: 1;
+    gap: 4px;
+}
+
+.opcpay-empty strong {
+    color: var(--user-ink);
+    font-size: 14px;
+}
+
+.opcpay-empty p {
+    margin: 0;
+    color: var(--user-ink-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.opcpay-empty-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.opcpay-empty-code code {
+    border-radius: 6px;
+    background: var(--user-surface);
+    padding: 1px 6px;
+    color: var(--user-ink);
+    font-size: 11px;
+}
+
+.opcpay-limitations {
+    margin: 0;
+    color: var(--user-ink-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.opcpay-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--status-error) 10%, transparent);
+    padding: 7px 10px;
+    color: var(--user-ink);
+    font-size: 12px;
+}
+
+.opcpay-error > svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.opcpay-error > span {
+    min-width: 0;
+    flex: 1;
+}
+
+.opcpay-panel .is-spin {
+    animation: opcpay-spin 900ms linear infinite;
+}
+
+@keyframes opcpay-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 720px) {
+    .opcpay-records {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .opcpay-purchase-body {
+        flex-direction: column;
+    }
+
+    .opcpay-buybar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

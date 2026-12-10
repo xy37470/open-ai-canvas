@@ -83,6 +83,10 @@ func run(ctx context.Context) error {
 	if err := svc.ValidateRuntime(); err != nil {
 		return err
 	}
+	// 支付确认可能在重启前已经完成；先把已付款未入账的一人付订单补到站内积分。
+	if err := svc.SyncOpcpayCredits(ctx); err != nil {
+		slog.Warn("opcpay credit sync failed", "error", err)
+	}
 	if err := svc.EnsureSystemChannelModels(); err != nil {
 		return err
 	}
