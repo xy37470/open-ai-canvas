@@ -29,6 +29,13 @@ docker compose -f docker-compose.deploy.yml exec -T web canvas-web-entrypoint ro
 
 `cd web && bun run dev`、`bun run build` 使用同一份 `inspiration-content.lock.json`。仓库保留一份冻结的首包用于源码 ZIP、浅克隆和 fork 离线启动。后续版本从锁定的 Release 获取并缓存于 `.local/cache/inspiration-content/`。离线构建后续版本时可先运行 `bun scripts/inspiration-content.mjs prepare --archive /path/to/inspiration-content-v1.zip`。普通静态构建会把已校验的 JSON 和封面写入 `dist`，可直接部署。
 
+灵感静态资源有两条供给路径，URL 相同，前台不区分：
+
+- `web/public/inspirations` 与 `web/public/inspiration-thumbs` 是仓库自带的本地静态目录，随前端构建直接进 `dist`，不依赖内容包即可浏览。
+- `web/inspiration-content.lock.json` 指向的内容包是更新通道：开发服务器和构建优先使用内容包里的同名文件，单独的离线安装命令会覆盖 Web 数据卷上的同名文件。
+
+内容包缺失、锁文件损坏且无法从 Release 获取时，开发和构建不中断，改为只使用 `web/public` 静态目录，并在日志里给出告警。
+
 ## 维护者发布
 
 1. 在 `web/` 下准备当前包，再刷新需要的来源。`--out` 使用专用工作目录。按需更新 `scripts/data/inspiration-prompts-zh.json` 中的译稿，并核对来源授权与署名。
