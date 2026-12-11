@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -633,6 +634,9 @@ func audioBillingAmount(unitPrice int64, quantity int64, multiplierBPS int64) (i
 // recovery requests idempotent.
 func (r *Repository) RestoreRefundedBillingOrder(id string, providerRequestID string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockSQLiteBillingWrite(tx); err != nil {
+			return err
+		}
 		var order model.BillingOrder
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&order, "id = ?", id).Error; err != nil {
 			return err
@@ -851,7 +855,7 @@ func refundBillingOrder(tx *gorm.DB, order model.BillingOrder, errorText string)
 	}
 	now := time.Now()
 	refundTotal := released.total()
-	updates := map[string]any{"status": model.BillingStatusRefunded, "error": errorText, "refunded_amount_microcredits": refundTotal, "refunded_at": &now, "updated_at": now}
+	updates := map[string]any{"status": model.BillingStatusRefunded, "error": truncateRefundReason(errorText, 1000), "refunded_amount_microcredits": refundTotal, "refunded_at": &now, "updated_at": now}
 	if err := updateBillingOrderState(tx, order, updates); err != nil {
 		return err
 	}
@@ -869,11 +873,19 @@ func refundBillingOrder(tx *gorm.DB, order model.BillingOrder, errorText string)
 		Model:                      order.Model,
 		ChannelID:                  order.ChannelID,
 		Scene:                      order.Scene,
-		Note:                       errorText,
+		Note:                       truncateRefundReason(errorText, 500),
 	}).Error; err != nil {
 		return err
 	}
 	return reclaimDepartedBillingAccount(tx, order)
+}
+
+func truncateRefundReason(reason string, limit int) string {
+	if utf8.RuneCountInString(reason) <= limit {
+		return reason
+	}
+	// The truncation suffix is part of the database column limit.
+	return kernel.TruncateRunes(reason, limit-len("..."))
 }
 
 // tokenUsageAmount 返回实际费用与命中的分时规则序号（0 表示基础价）。上下文档位按 usage.InputTokens

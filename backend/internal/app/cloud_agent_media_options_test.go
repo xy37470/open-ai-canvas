@@ -143,14 +143,14 @@ func TestCloudAgentMediaMigratesLegacyDurationFromPartialGenerationContract(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	meta["seconds"] = "12"
+	meta["seconds"] = "12.375"
 	doc := map[string]any{"nodes": []any{map[string]any{"id": "draft", "type": "video", "metadata": meta}}}
 
 	_, options, err := cloudAgentMediaDraftConfiguration(cloudAgentMediaArgs{Mode: "video", NodeID: "draft"}, doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.DurationSeconds == nil || *options.DurationSeconds != 12 {
+	if options.DurationSeconds == nil || *options.DurationSeconds != 12.375 {
 		t.Fatalf("legacy duration was not restored: %+v", options)
 	}
 }
@@ -259,7 +259,7 @@ func TestCloudAgentLogicalImageDropsOnlyUndeclaredOptions(t *testing.T) {
 	s.invalidateRouteCatalog()
 	a.Mode, a.LogicalModelID, a.ChannelID, a.ChannelModelKey = "image", logical.ID, "", ""
 	a.Quality, a.ImageResolution, a.Size = "imaginary", "imaginary", "16:9"
-	if err := s.normalizeCloudAgentImageOptions(&a, nil); err != nil {
+	if err := s.normalizeCloudAgentImageOptions(&a, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if a.Quality != "" || a.ImageResolution != "" || a.Size != "16:9" || a.LogicalModelID != logical.ID {
