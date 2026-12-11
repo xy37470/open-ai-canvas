@@ -27,6 +27,19 @@ func fakeRuntime(t *testing.T, script string) {
 	t.Setenv("YINGCE_AGENT_TEMP_DIR", filepath.Join(t.TempDir(), "runs"))
 }
 
+// 宿主机二进制常用 -trimpath 构建，源码路径会变成模块内相对路径；没有配置
+// CANVAS_PI_RUNTIME_DIR 时仍要能从可执行文件或工作目录找到运行文件。
+func TestRuntimeDirResolvesRepositoryRuntime(t *testing.T) {
+	t.Setenv("CANVAS_PI_RUNTIME_DIR", "")
+	dir, err := RuntimeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agent-runtime.mjs")); err != nil {
+		t.Fatalf("runtime dir %q has no agent-runtime.mjs: %v", dir, err)
+	}
+}
+
 func TestSetProcessLimitDoesNotStopActiveWork(t *testing.T) {
 	t.Cleanup(func() { SetProcessLimit(defaultAgentProcessLimit) })
 	release, err := acquireAgentProcess(context.Background())

@@ -264,6 +264,10 @@ func RuntimeDir() (string, error) {
 	if _, source, _, ok := runtime.Caller(0); ok {
 		candidates = append(candidates, filepath.Clean(filepath.Join(filepath.Dir(source), "../../../agent-runtime/pi")))
 	}
+	// -trimpath 构建把源码路径写成模块内相对路径（yingce/backend/internal/agent/runtime/runtime.go），
+	// 上面的候选只能按进程工作目录解析，宿主机从别的目录启动服务时必然落空。
+	// 再从可执行文件和工作目录向上找仓库布局，让宿主机二进制不依赖构建参数也能找到运行文件。
+	candidates = append(candidates, runtimeDirFallbacks()...)
 	for _, candidate := range candidates {
 		if candidate == "" {
 			continue
@@ -273,6 +277,38 @@ func RuntimeDir() (string, error) {
 		}
 	}
 	return "", errors.New("agent runtime files are missing; set CANVAS_PI_RUNTIME_DIR")
+}
+
+// runtimeDirFallbacks 覆盖宿主机上的两种启动位置：仓库内的可执行文件（.local/bin）
+// 和 backend/ 工作目录；向上最多四层即可到达仓库根。
+func runtimeDirFallbacks() []string {
+	var roots []string
+	if executable, err := os.Executable(); err == nil {
+		roots = append(roots, filepath.Dir(executable))
+	}
+	if workingDir, err := os.Getwd(); err == nil {
+		roots = append(roots, workingDir)
+	}
+	var candidates []string
+	seen := make(map[string]struct{}, len(roots)*8)
+	for _, root := range roots {
+		for depth := 0; depth < 4; depth++ {
+			for _, relative := range []string{"backend/agent-runtime/pi", "agent-runtime/pi"} {
+				candidate := filepath.Clean(filepath.Join(root, relative))
+				if _, exists := seen[candidate]; exists {
+					continue
+				}
+				seen[candidate] = struct{}{}
+				candidates = append(candidates, candidate)
+			}
+			parent := filepath.Dir(root)
+			if parent == root {
+				break
+			}
+			root = parent
+		}
+	}
+	return candidates
 }
 
 const (

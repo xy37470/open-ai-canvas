@@ -18,3 +18,12 @@ func directoryOwnedByCurrentUser(info os.FileInfo) bool {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	return ok && stat.Uid == uint32(os.Getuid())
 }
+
+// Unix 的私有性由权限位表达：服务账号独占，组和其他用户不可读写。
+func privateAgentDirectory(info os.FileInfo) bool {
+	return info.Mode().Perm()&0o077 == 0 && directoryOwnedByCurrentUser(info)
+}
+
+func privateAgentFile(info os.FileInfo) bool {
+	return info.Mode().Perm()&0o077 == 0
+}
