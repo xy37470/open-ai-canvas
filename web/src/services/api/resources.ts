@@ -156,10 +156,10 @@ const accessCache = new Map<string, CachedResourceAccess>();
 const accessRequests = new Map<string, Promise<ResourceAccess>>();
 const pendingResourceAccess = new Map<string, PendingResourceAccess>();
 let resourceAccessBatchTimer: ReturnType<typeof setTimeout> | undefined;
-const PERSISTED_DISPLAY_ACCESS_PREFIX = "resource-access-v1:";
 
 function persistedDisplayAccessKey(resourceId: string, variant: ResourceAccessVariant) {
-    return `${PERSISTED_DISPLAY_ACCESS_PREFIX}${resourceId}:${variant}`;
+    const version = variant === "thumbnail" ? 2 : 1;
+    return `resource-access-v${version}:${resourceId}:${variant}`;
 }
 
 function shouldPersistDisplayAccess(value: ResourceAccess) {
@@ -229,8 +229,8 @@ export function resourceStorageKey(id: string) {
     return `resource:${id}`;
 }
 
-export function getUserOSSSetting() {
-    return http.get<{ setting: UserOSSSetting }>("/settings/oss");
+export function getUserOSSSetting(signal?: AbortSignal) {
+    return http.get<{ setting: UserOSSSetting }>("/settings/oss", { signal });
 }
 
 export function updateUserOSSSetting(input: UserOSSSettingInput) {
