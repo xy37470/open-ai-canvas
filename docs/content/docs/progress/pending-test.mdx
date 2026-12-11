@@ -6270,3 +6270,21 @@ URL 使用归属校验后的资源访问地址，本地存储也可签发厂商�
 - 已修复：脚本加载失败或十秒内无响应时显示重试入口，重试重建失败的脚本节点；验证过期、出错与超时均清除旧令牌。容器跨越 300px 宽度时切换 compact／flexible 实例，忽略旧实例及卸载后的回调。
 - 自动化回归使用真实组件与受控脚本事件，不连接 Cloudflare、不消耗真实验证凭据。
 - [ ] 真实站点密钥下复核加载失败、重新验证、320px／390px 与桌面宽度切换；Safari、Firefox 和手机真机待验收。
+
+## 灵感静态目录与内容包双轨
+
+- 已实现：恢复 `web/public/inspirations` 四个目录 JSON 与 `web/public/inspiration-thumbs` 355 张封面，本地静态目录随前端构建直接进 `dist`；`web/inspiration-content.lock.json` 内容包作为更新通道，开发服务器和构建优先取包内同名文件，包缺失时退回 public 目录并在日志告警，不再中断启动或构建。服务端「灵感上新」接口与本地目录合并逻辑保持不变。`gallery-pool.json` 未恢复：旧创作页画廊已由上游移除，内容包安装器也会清理该文件。
+- 已验证：`cd web && bun run build`（含 `tsc --noEmit`）通过；`bun test test/inspiration-localization.test.ts` 5 项通过；插件在内容包存在/缺失两种状态下的中间件行为用脚本复核。`web/test/inspiration-content-package.test.ts` 有 1 项既有失败：本机重打包 ZIP 与已发布锁文件相差 9 字节，属 fflate 打包字节差异，与本次改动无关。
+- [ ] 真实浏览器验收：灵感大厅来源筛选、收藏/隐藏/改写、上新条目合并，以及断开内容包（临时移走锁文件）后仍能浏览本地静态目录。
+
+## Agent Windows 本机运行兼容
+
+- 已实现：`backend/internal/agent/runtime/directories*.go` 把运行目录与标记文件的私有性校验拆为平台实现，Windows 跳过 Unix 权限位判断（FileMode 在 Windows 恒为 0777），保留绝对路径、符号链接和所有者校验；`backend/agent-runtime/pi/agent-runtime.mjs` 与 `yingce-agent/run-directories.mjs` 做同样处理。Linux/Docker 行为不变，生产仍由 yingce-agent 容器执行。
+- 已验证：`go build ./...`、`go test ./internal/agent/...` 全部通过；真实 Node 运行时配合 Go bridge 冒烟完成两轮模型调用、一次工具调用并正常 settled。本机 `CGO_ENABLED=0` 且无 gcc，`internal/app` 依赖 SQLite 的 `TestCloudAgentRuntime*` 端到端用例无法执行；`go build` 需临时设 `GOROOT=D:\Go_WorkSpace`（本机 go 二进制与默认 GOROOT 工具链版本不一致）。
+- [ ] 真实浏览器验收：Windows 原生 `start-local.ps1` 启动后新建 Agent 会话、工具审批、断线重连；以及 Linux/Docker 路径回归。真实模型渠道与密钥需另行配置。
+
+## Windows 一键启动脚本修复
+
+- 已修复：`启动影策.ps1` 编译后端时按实际 go 二进制推导 `GOROOT`，不再继承错误的全局 `GOROOT`（此前报 `compile version "go1.25.14" does not match go tool version "go1.27.2"`）；gcc 改为按候选路径探测（本机实际为 `D:\dev-tools\w64devkit\w64devkit\bin\gcc.exe`，脚本原写死 `D:\tools\...`）；`GOTMPDIR`/`TMP`/`TEMP` 统一指向 `.local\cache\tmp`，避免 C 盘空间不足时编译链接与 SQLite 报 `unable to open database file`。同时清除了用户级环境变量 `GOROOT=D:\dev-tools\go`（与 PATH 里的 go 1.27.2 不一致）。
+- 已验证：脚本语法解析通过；用脚本等价环境编译出 `.local\bin\yingce-server.exe`（CGO + gcc，164 MB），以 `.local\project-workbench-debug` 启动后 `/api/health` 返回 200；`bun run dev` 启动后 `http://localhost:3000/` 返回 200。
+- [ ] 待人工验收：双击脚本完整跑一遍（含两个 PowerShell 窗口、浏览器自动打开）；`重新编译后端.bat` 仍写死 `D:\tools` 的 gcc 路径，`启动影策-自启.ps1` 仍写死 `D:\open-ai-canvas`，需按实际目录调整。本机 C 盘剩余空间不足 1 GB，建议尽快清理。
