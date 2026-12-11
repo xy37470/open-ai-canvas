@@ -90,7 +90,9 @@ async function run() {
   const runDir = process.env.YINGCE_AGENT_RUN_DIR;
   if (!runDir || !isAbsolute(runDir)) throw new Error("Agent runtime requires a parent-owned temporary directory");
   const directoryInfo = await lstat(runDir);
-  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink() || (directoryInfo.mode & 0o077) || (process.getuid && directoryInfo.uid !== process.getuid())) {
+  // Windows 的 fs 模式位不承载 ACL（目录恒为 0777），私有性由父进程创建的临时目录保证。
+  const privateMode = process.platform !== "win32" && directoryInfo.mode & 0o077;
+  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink() || privateMode || (process.getuid && directoryInfo.uid !== process.getuid())) {
     throw new Error("Agent runtime temporary directory is not private or is a symbolic link");
   }
   const isolatedDir = await realpath(runDir);

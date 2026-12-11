@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
 const markerName = ".yingce-run.json";
+// Windows 的 fs 模式位不承载 ACL（目录恒为 0777），私有性由服务账号临时目录的默认 ACL 保证。
+const unixModeCheck = process.platform !== "win32";
 
 function processAlive(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return true;
@@ -28,7 +30,7 @@ export class RunDirectories {
     if (!isAbsolute(this.root)) throw new Error("YINGCE_AGENT_TEMP_DIR must be absolute");
     await mkdir(this.root, { recursive: true, mode: 0o700 });
     const info = await lstat(this.root);
-    if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o077) || (process.getuid && info.uid !== process.getuid())) {
+    if (!info.isDirectory() || info.isSymbolicLink() || (unixModeCheck && info.mode & 0o077) || (process.getuid && info.uid !== process.getuid())) {
       throw new Error("Agent temporary root must be a private directory owned by the service");
     }
     this.root = await realpath(this.root);
@@ -82,7 +84,7 @@ export class RunDirectories {
         if (!info.isDirectory() || info.isSymbolicLink() || (process.getuid && info.uid !== process.getuid())) continue;
         handle = await open(join(path, markerName), constants.O_RDONLY | constants.O_NOFOLLOW);
         const markerInfo = await handle.stat();
-        if (!markerInfo.isFile() || markerInfo.size > 1024 || (markerInfo.mode & 0o077)) continue;
+        if (!markerInfo.isFile() || markerInfo.size > 1024 || (unixModeCheck && markerInfo.mode & 0o077)) continue;
         const marker = JSON.parse(await handle.readFile("utf8"));
         if (marker.version !== 1 || !Number.isSafeInteger(marker.createdAt) || now - marker.createdAt < this.orphanTTL) continue;
         if (marker.parentPID !== process.pid && processAlive(marker.parentPID)) continue;
