@@ -13,6 +13,14 @@ $dataDir = Join-Path $repoRoot '.local\project-workbench-debug'
 $serverExe = Join-Path $repoRoot '.local\bin\yingce-server.exe'
 $bunCache = Join-Path $repoRoot '.local\bun-cache'
 
+# Go 编译链接和 SQLite 运行期临时文件统一放仓库缓存目录；
+# 系统盘空间不足时 SQLite 会报 "unable to open database file"。
+$tmpDir = Join-Path $repoRoot '.local\cache\tmp'
+New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+$env:GOTMPDIR = $tmpDir
+$env:TMP = $tmpDir
+$env:TEMP = $tmpDir
+
 # 1. 定位 Bun
 $bunExe = 'D:\tools\bun\bun-windows-x64\bun.exe'
 if (-not (Test-Path -LiteralPath $bunExe)) {
@@ -34,17 +42,36 @@ if (-not (Test-Path -LiteralPath (Join-Path $webDir 'node_modules\vite'))) {
     }
 }
 
-# 2.1 后端程序缺失时自动编译（需要 CGO 与 D 盘的 gcc）
+# 2.1 后端程序缺失时自动编译（SQLite 需要 CGO 与 gcc）
 if (-not (Test-Path -LiteralPath $serverExe)) {
     Write-Host '未找到后端程序，正在编译（首次约 2 分钟）...' -ForegroundColor Yellow
     $env:CGO_ENABLED = '1'
-    $env:CC = 'D:\tools\w64devkit\w64devkit\bin\gcc.exe'
-    $env:PATH = "D:\tools\w64devkit\w64devkit\bin;$env:PATH"
+    # GOROOT 必须与所用的 go 二进制一致，否则会报 compile version does not match go tool version。
+    $goExe = 'C:\Program Files\Go\bin\go.exe'
+    if (-not (Test-Path -LiteralPath $goExe)) {
+        $goCmd = Get-Command go -ErrorAction SilentlyContinue
+        if (-not $goCmd) { throw '未找到 Go，请先安装 Go 1.25+ 并加入 PATH。' }
+        $goExe = $goCmd.Source
+    }
+    $goRoot = Split-Path (Split-Path $goExe -Parent) -Parent
+    if (Test-Path -LiteralPath (Join-Path $goRoot 'bin\go.exe')) { $env:GOROOT = $goRoot }
+    $gccExe = @(
+        $env:CC,
+        'D:\dev-tools\w64devkit\w64devkit\bin\gcc.exe',
+        'D:\tools\w64devkit\w64devkit\bin\gcc.exe',
+        'C:\msys64\mingw64\bin\gcc.exe',
+        'D:\msys64\mingw64\bin\gcc.exe'
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (-not $gccExe) {
+        $gccCmd = Get-Command gcc -ErrorAction SilentlyContinue
+        if ($gccCmd) { $gccExe = $gccCmd.Source }
+    }
+    if (-not $gccExe) { throw '未找到 gcc：SQLite 后端需要 CGO 编译，请安装 w64devkit 或把 CC 指向 gcc.exe。' }
+    $env:CC = $gccExe
+    $env:PATH = "$(Split-Path -Parent $gccExe);$env:PATH"
     $env:GOCACHE = Join-Path $repoRoot '.local\cache\go-build'
     $env:GOMODCACHE = Join-Path $repoRoot '.local\cache\go-mod'
     $env:GOPROXY = 'https://goproxy.cn,direct'
-    $goExe = 'C:\Program Files\Go\bin\go.exe'
-    if (-not (Test-Path -LiteralPath $goExe)) { $goExe = (Get-Command go -ErrorAction SilentlyContinue).Source }
     Push-Location (Join-Path $repoRoot 'backend')
     try {
         & $goExe build -trimpath -o $serverExe ./cmd/server
