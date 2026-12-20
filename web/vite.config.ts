@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 
 import { startupChunks } from "./build/startup-chunks";
 import { resilientPreload } from "./build/resilient-preload";
+import { inspirationContent } from "./build/inspiration-content";
 
 const webDir = dirname(fileURLToPath(import.meta.url));
 const appVersion = process.env.CANVAS_BUILD_VERSION?.trim() || readFileSync(resolve(webDir, "../VERSION"), "utf8").trim();
@@ -13,9 +14,13 @@ const buildCommit = process.env.CANVAS_BUILD_COMMIT?.trim() || process.env.VITE_
 const buildTime = process.env.CANVAS_BUILD_TIME?.trim() || process.env.VITE_BUILD_TIME?.trim() || "unknown";
 const appChangelog = readFileSync(resolve(webDir, "../CHANGELOG.md"), "utf8");
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET?.trim() || "http://127.0.0.1:8080";
+// 子路径部署（如 GitHub Pages 的 /<repo>/）时由构建环境注入；本地开发保持 "/"。
+const publicBase = process.env.VITE_PUBLIC_BASE?.trim() || "/";
 
 export default defineConfig({
-    plugins: [react(), resilientPreload(), startupChunks()],
+    base: publicBase,
+    plugins: [react(), resilientPreload(), startupChunks(), inspirationContent(webDir)],
+    worker: { format: "es" },
     define: {
         __APP_VERSION__: JSON.stringify(appVersion),
         __APP_CHANGELOG__: JSON.stringify(appChangelog),
